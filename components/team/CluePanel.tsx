@@ -7,6 +7,7 @@ import { api } from "@/lib/client/api";
 import { cpLabel } from "@/lib/game/format";
 import type { Banner, TeamView } from "@/lib/types";
 import { BannerStrip } from "./Banner";
+import { huntToken, QrScanner } from "./QrScanner";
 import type { Flash } from "./TeamApp";
 
 type CView = Extract<TeamView, { kind: "clue" }>;
@@ -19,7 +20,8 @@ export function CluePanel({ view, flash }: { view: CView; flash: Flash | null })
   const [open, setOpen] = useState(!!c.nudge);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [tip, setTip] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanMsg, setScanMsg] = useState<string | null>(null);
 
   const toggleNudge = async () => {
     if (open) return setOpen(false);
@@ -84,21 +86,44 @@ export function CluePanel({ view, flash }: { view: CView; flash: Flash | null })
       <p style={{ margin: "22px 0 14px", fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
         <IconPin size={18} /> Go there. Find the QR for {cpLabel(c.nextOrder)}.
       </p>
-      <button className="btn btn-ink" type="button" onClick={() => setTip((t) => !t)} aria-expanded={tip}>
-        I&apos;m at the next QR — open camera <IconCamera />
+      <button className="btn btn-ink" type="button" onClick={() => { setScanMsg(null); setScanning(true); }}>
+        I&apos;m at the next QR — scan it <IconCamera />
       </button>
-      {tip && (
+      {scanMsg && (
         <div style={{ marginTop: 14 }}>
-          <Strip tone="note">
-            Open your phone&apos;s <strong>camera app</strong> and point it at the QR card. It opens this page and unlocks the checkpoint automatically.
+          <Strip tone="error" live>
+            {scanMsg}
           </Strip>
         </div>
+      )}
+      <p className="t-meta" style={{ margin: "12px 0 0", color: "var(--color-graphite)" }}>
+        Or point your phone&apos;s camera app at the QR card — it opens this page by itself.
+      </p>
+      {scanning && (
+        <QrScanner
+          title={`Scan the ${cpLabel(c.nextOrder)} card`}
+          hint="Point at the checkpoint's QR card — it unlocks by itself."
+          onClose={() => setScanning(false)}
+          onResult={(text) => {
+            const tok = huntToken(text);
+            if (tok) {
+              // full load on purpose: /s/:token is rewritten at the edge and sets the arrival server-side
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              window.location.assign(`${window.location.origin}/s/${tok}`);
+              return;
+            }
+            setScanning(false);
+            setScanMsg(`That QR isn't a hunt checkpoint card. It says: "${text.slice(0, 120)}"`);
+          }}
+        />
       )}
     </div>
   );
 }
 
 export function StartPanel({ banner }: { banner: Banner }) {
+  const [scanning, setScanning] = useState(false);
+  const [scanMsg, setScanMsg] = useState<string | null>(null);
   return (
     <div>
       <BannerStrip banner={banner} />
@@ -107,11 +132,37 @@ export function StartPanel({ banner }: { banner: Banner }) {
       </div>
       <p style={{ margin: "14px 0 0", fontSize: 19, fontWeight: 600 }}>You&apos;re logged in.</p>
       <p style={{ margin: "8px 0 0" }}>Scan the {cpLabel(1)} QR at the registration desk to begin. Stay with your team.</p>
-      <div style={{ marginTop: 18 }}>
-        <Strip tone="note">
-          <IconCamera size={18} style={{ verticalAlign: "-3px" }} /> Use your phone&apos;s camera app to scan each checkpoint card.
-        </Strip>
-      </div>
+      <button className="btn btn-ink" type="button" style={{ marginTop: 18 }} onClick={() => { setScanMsg(null); setScanning(true); }}>
+        Scan the {cpLabel(1)} QR <IconCamera />
+      </button>
+      {scanMsg && (
+        <div style={{ marginTop: 14 }}>
+          <Strip tone="error" live>
+            {scanMsg}
+          </Strip>
+        </div>
+      )}
+      <p className="t-meta" style={{ margin: "12px 0 0", color: "var(--color-graphite)" }}>
+        Or use your phone&apos;s camera app on any checkpoint card.
+      </p>
+      {scanning && (
+        <QrScanner
+          title={`Scan the ${cpLabel(1)} card`}
+          hint="Point at the QR card at the registration desk."
+          onClose={() => setScanning(false)}
+          onResult={(text) => {
+            const tok = huntToken(text);
+            if (tok) {
+              // full load on purpose: /s/:token is rewritten at the edge and sets the arrival server-side
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              window.location.assign(`${window.location.origin}/s/${tok}`);
+              return;
+            }
+            setScanning(false);
+            setScanMsg(`That QR isn't a hunt checkpoint card. It says: "${text.slice(0, 120)}"`);
+          }}
+        />
+      )}
     </div>
   );
 }

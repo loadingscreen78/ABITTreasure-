@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { IconArrow, IconCheck } from "@/components/ui/icons";
+import { IconArrow, IconCamera, IconCheck } from "@/components/ui/icons";
 import { ArrivedChip, CodeBlock, CpNumeral, ErrorLine, QuestionCard, Stamp, Strip } from "@/components/ui/kit";
 import { Countdown, useNow } from "@/components/ui/live";
 import { api, newIdemKey, vibrate } from "@/lib/client/api";
 import type { SubmitResult, TeamView } from "@/lib/types";
 import { BannerStrip } from "./Banner";
 import { HintShop } from "./HintShop";
+import { huntToken, QrScanner } from "./QrScanner";
 import type { Flash } from "./TeamApp";
 
 type QView = Extract<TeamView, { kind: "question" }>;
@@ -42,6 +43,15 @@ export function QuestionPanel({
   const idem = useRef<{ key: string; answer: string } | null>(null);
   const now = useNow(500);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const nextQ = !!flash && now - flash.at < 15000 && q.index > 0;
+
+  // a new question at the same checkpoint: bring it into view so nobody answers the old one
+  useEffect(() => {
+    if (q.index > 0 && flash && Date.now() - flash.at < 4000) cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.id]);
 
   useEffect(() => {
     try {
@@ -124,7 +134,18 @@ export function QuestionPanel({
   return (
     <div>
       <BannerStrip banner={view.banner} />
-      {recentFlash && view.banner !== "ANOTHER_PHONE" && (
+      {nextQ && view.banner !== "ANOTHER_PHONE" && (
+        <div className="next-q anim-slide" style={{ marginTop: 18 }} role="status">
+          <div className="t-meta" style={{ color: "var(--color-verified)", display: "flex", alignItems: "center", gap: 6 }}>
+            <IconCheck size={14} /> Question {q.index} of {q.total} solved {flash && flash.marks > 0 ? `· +${flash.marks}` : ""}
+          </div>
+          <div className="t-display-sm" style={{ marginTop: 8, fontSize: 22 }}>
+            Now question {q.index + 1} of {q.total}
+          </div>
+          <p style={{ margin: "6px 0 0" }}>It&apos;s a <strong>different question</strong> — read it below before you answer.</p>
+        </div>
+      )}
+      {recentFlash && !nextQ && view.banner !== "ANOTHER_PHONE" && (
         <div style={{ margin: "18px 0 0", display: "flex", alignItems: "center", gap: 14 }} role="status">
           <Stamp animate>Verified</Stamp>
           <span className="t-meta" style={{ color: "var(--color-verified)" }}>
@@ -142,7 +163,12 @@ export function QuestionPanel({
       )}
       {view.cp.note && <p style={{ margin: "12px 0 0" }}>{view.cp.note}</p>}
 
-      <div style={{ marginTop: 18 }}>
+      <div style={{ marginTop: 18, scrollMarginTop: 12 }} ref={cardRef} key={`card-${q.id}`} className={nextQ ? "anim-rise" : undefined}>
+        {q.total > 1 && (
+          <span className="tape t-meta" style={{ marginBottom: 10, fontSize: 12 }}>
+            Question {q.index + 1} of {q.total} at this checkpoint
+          </span>
+        )}
         <QuestionCard clue={q.clue} title={q.title}>
           <p style={{ margin: 0 }}>{q.prompt}</p>
           {q.code && (
@@ -152,6 +178,31 @@ export function QuestionPanel({
           )}
         </QuestionCard>
       </div>
+
+      {q.scan && (
+        <button type="button" className="btn btn-paper" style={{ marginTop: 18 }} onClick={() => setScanning(true)}>
+          Scan the volunteer&apos;s QR <IconCamera />
+        </button>
+      )}
+      {scanning && (
+        <QrScanner
+          title="Scan the volunteer's QR"
+          hint="Point at the QR the volunteer is holding."
+          onClose={() => setScanning(false)}
+          onResult={(text) => {
+            setScanning(false);
+            if (huntToken(text)) {
+              setFeedback({ tone: "note", text: "That's a checkpoint card, not the volunteer's QR. Ask the volunteer for their QR." });
+              return;
+            }
+            const word = /secret\s+word\s+is\s+["'“]?([A-Za-z0-9-]+)/i.exec(text)?.[1];
+            if (word) {
+              setAnswer(word);
+              setFeedback({ tone: "ok", text: `The QR says: "${text.slice(0, 120)}"`, extra: "We've typed the word in for you — press Submit." });
+            } else setFeedback({ tone: "note", text: `The QR says: "${text.slice(0, 160)}"` });
+          }}
+        />
+      )}
 
       <HintShop q={q} wallet={view.header.wallet} onView={onView} />
 

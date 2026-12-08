@@ -29,6 +29,8 @@ export interface QuestionView {
   cooldownUntil: string | null;
   cooldownSeconds: number;
   isFinal: boolean;
+  /** True for the volunteer secret-word question: the phone offers its QR scanner. */
+  scan: boolean;
   /** Paid hints for this question. `text` is only present once the team has bought it. */
   hints: { level: HintLevel; cost: number; bought: boolean; text: string | null }[];
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { matchAnswer, type MatchMode } from "@/lib/game/match";
+import { matchAnswer, solvedElsewhere, type MatchMode } from "@/lib/game/match";
 import { clearedCount, decideScan } from "@/lib/game/progress";
 import { withDefaults, type Settings } from "@/lib/game/scoring";
 import type { Banner, Gate, SubmitResult, TeamHeader, TeamView } from "@/lib/types";
@@ -156,6 +156,7 @@ export function buildView(ctx: TeamCtx, banner: Banner = null): TeamView {
         cooldownUntil: t.cooldown_until && new Date(t.cooldown_until).getTime() > Date.now() ? t.cooldown_until : null,
         cooldownSeconds: s.cooldownSecondsAfterLimit,
         isFinal: q.isFinal,
+        scan: q.match === "secret-word",
         hints: (q.hints ?? []).map((hh) => {
           const bought = (ctx.purchases ?? []).includes(`hint:${q.id}:${hh.level}`);
           return { level: hh.level, cost: s.hintCosts[hh.level] ?? 0, bought, text: bought ? hh.text : null };
@@ -253,12 +254,18 @@ export async function submit(
     if (!q) return { result: { outcome: "STALE" }, view };
     const s = settingsOf(ctx);
     const m = matchAnswer(q, answer, s.secretWord);
+    let nearMiss = m.nearMiss;
+    if (!m.correct && !nearMiss) {
+      const prev = solvedElsewhere(q, answer, ctx.questions, ctx.solved, s.secretWord);
+      if (prev)
+        nearMiss = `That's the answer to an earlier question (Q·${String(prev.clue).padStart(2, "0")}). This is a NEW question — read it again.`;
+    }
     const r = await rpc<Record<string, unknown> & { ok: boolean; reason?: string; outcome?: string; team?: TeamRow }>(db, "record_attempt", {
       p_team_id: ctx.team.id,
       p_question_id: q.id,
       p_expected_version: ctx.team.version,
       p_correct: m.correct,
-      p_near_miss: !m.correct && m.nearMiss !== null,
+      p_near_miss: !m.correct && nearMiss !== null,
       p_raw: answer,
       p_normalized: m.normalized,
       p_device_id: device,
@@ -275,7 +282,7 @@ export async function submit(
         return { result: { outcome: "CORRECT", marks, attemptNo: Number(d.attemptNo) }, view: buildView(next) };
       }
       if (d.outcome === "NEAR_MISS") {
-        return { result: { outcome: "NEAR_MISS", message: m.nearMiss ?? "Close — try again." }, view: buildView({ ...ctx, team }) };
+        return { result: { outcome: "NEAR_MISS", message: nearMiss ?? "Close — try again." }, view: buildView({ ...ctx, team }) };
       }
       // WRONG
       const next = { ...ctx, team, wrongCount: Number(d.attemptNo ?? ctx.wrongCount + 1) };

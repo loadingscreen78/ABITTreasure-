@@ -21,7 +21,7 @@ interface P {
   color: string;
   rot: number;
   vr: number;
-  kind: "chad" | "spark" | "rocket" | "ember";
+  kind: "chad" | "flare" | "rocket" | "ember";
   g?: number;
   burst?: number;
   trail?: [number, number][];
@@ -103,7 +103,7 @@ export function Celebrate({
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + rand(-0.05, 0.05);
         const sp = rand(small ? 140 : 180, small ? 300 : 380);
-        ps.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rand(0.9, 1.5), size: rand(2, 3.6), color: i % 3 ? c1 : c2, rot: 0, vr: 0, kind: "spark", trail: [] });
+        ps.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rand(0.9, 1.5), size: rand(2, 3.6), color: i % 3 ? c1 : c2, rot: 0, vr: 0, kind: "flare", trail: [] });
       }
     };
     const embers = () => {
@@ -137,7 +137,7 @@ export function Celebrate({
             ps.splice(i, 1);
             continue;
           }
-        } else if (p.kind === "spark") {
+        } else if (p.kind === "flare") {
           p.vy += 160 * dt;
           p.vx *= 1 - 1.4 * dt;
           p.vy *= 1 - 1.4 * dt;
@@ -163,7 +163,7 @@ export function Celebrate({
           ctx.fillStyle = p.color;
           ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
           ctx.restore();
-        } else if (p.kind === "rocket" || p.kind === "spark") {
+        } else if (p.kind === "rocket" || p.kind === "flare") {
           ctx.strokeStyle = p.color;
           ctx.lineWidth = p.size * 0.7;
           ctx.beginPath();

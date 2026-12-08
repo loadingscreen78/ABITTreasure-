@@ -85,7 +85,15 @@ test("full T00 run CP-01 → CP-08: every reveal is the exact Section 3 riddle",
         await shot(page, "09-finish", info.project.name);
       } else if (qi < cp.questions.length - 1) {
         await expect(page.getByText(cp.questions[qi + 1]!.prompt)).toBeVisible();
-        await expect(page.getByText("2 of 2 at this checkpoint")).toBeVisible();
+        await expect(page.getByText("2 of 2 at this checkpoint", { exact: true })).toBeVisible();
+        await expect(page.getByText("Question 2 of 2 at this checkpoint")).toBeVisible();
+        await expect(page.getByText("Now question 2 of 2")).toBeVisible();
+        // typing the previous question's answer into the new one: friendly note, no attempt used
+        await answer(page, answerFor(q, secret));
+        await expect(page.getByText(/That's the answer to an earlier question/)).toBeVisible();
+        await expect(page.getByText("(no attempt used)")).toBeVisible();
+        await expect(page.getByText("Attempt 1 of", { exact: false })).toBeVisible();
+        await page.getByLabel("Your answer").fill("");
       } else {
         await expect(page.getByText(cp.reveal!.riddle)).toBeVisible();
         await expect(page.getByText(new RegExp(`Find the QR for CP—0${cp.order + 1}`))).toBeVisible();

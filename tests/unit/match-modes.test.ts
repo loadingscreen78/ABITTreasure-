@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { htmlTagName, matchAnswer, normalize, type MatchableQuestion } from "@/lib/game/match";
+import { htmlTagName, matchAnswer, normalize, solvedElsewhere, type MatchableQuestion } from "@/lib/game/match";
 
 // Synthetic fixtures only — the real accept lists live in the gitignored content files.
 const q = (match: MatchableQuestion["match"], accept: string[], nearMiss: Record<string, string> = {}): MatchableQuestion => ({
@@ -95,4 +95,17 @@ describe("secret-word", () => {
     expect(matchAnswer(Q, "orbit", "COMET").correct).toBe(false);
   });
   it("never matches an empty secret word", () => expect(matchAnswer(Q, "", "").correct).toBe(false));
+});
+
+describe("solvedElsewhere (previous question's answer typed into the next one)", () => {
+  const qs: Array<MatchableQuestion & { id: string }> = [
+    { id: "q7", ...q("no-such-number", ["none", "no such number", "null"]) },
+    { id: "q8", ...q("acronym", ["abc"]) },
+  ];
+  const [q7, q8] = [qs[0]!, qs[1]!];
+  it.each(["No such number", "NO SUCH NUMBER", "none", "Null"])("%j at q8 after solving q7 → q7", (s) =>
+    expect(solvedElsewhere(q8, s, qs, ["q7"], "")?.id).toBe("q7"));
+  it("ignores questions that are not solved yet", () => expect(solvedElsewhere(q8, "none", qs, [], "")).toBeNull());
+  it("never points at the current question", () => expect(solvedElsewhere(q7, "none", qs, ["q7"], "")).toBeNull());
+  it("a plain wrong answer matches nothing", () => expect(solvedElsewhere(q8, "xyz", qs, ["q7"], "")).toBeNull());
 });

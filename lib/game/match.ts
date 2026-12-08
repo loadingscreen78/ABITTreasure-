@@ -114,3 +114,18 @@ export function matchAnswer(q: MatchableQuestion, raw: string, secretWord: strin
   }
   return { correct: false, nearMiss: null, normalized };
 }
+
+/**
+ * Which already-solved question does this answer belong to? Used when a team types the
+ * previous question's answer into a new one at the same checkpoint: that should be a
+ * friendly "read it again" (no attempt used), not a wrong answer.
+ */
+export function solvedElsewhere<T extends MatchableQuestion & { id: string }>(
+  current: { id: string },
+  raw: string,
+  questions: readonly T[],
+  solved: readonly string[],
+  secretWord: string,
+): T | null {
+  return questions.find((o) => o.id !== current.id && solved.includes(o.id) && matchAnswer(o, raw, secretWord).correct) ?? null;
+}
