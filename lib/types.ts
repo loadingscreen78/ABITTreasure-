@@ -14,6 +14,8 @@ export interface TeamHeader {
   rehearsal: boolean;
   /** Hint-wallet balance (separate from the 100-mark score). */
   wallet: number;
+  /** Marks earned so far (clues + final + organiser adjustments). Teamwork and time bonus come at the end. */
+  score: number;
 }
 
 export interface QuestionView {

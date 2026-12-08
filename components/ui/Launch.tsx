@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "./brand";
+import { IconCamera } from "./icons";
 import { useNow } from "./live";
 
 /**
@@ -16,6 +17,7 @@ export function LaunchOverlay({
   holdMs = 2600,
   big = false,
   note = "Scan the CP—01 QR at the registration desk",
+  action,
 }: {
   startsAt: string;
   skewMs: number;
@@ -24,6 +26,8 @@ export function LaunchOverlay({
   holdMs?: number;
   big?: boolean;
   note?: string;
+  /** Button on the live screen (team phones: "Scan the first QR"). */
+  action?: { label: string; onClick: () => void };
 }) {
   const now = useNow(100);
   const target = new Date(startsAt).getTime();
@@ -32,6 +36,12 @@ export function LaunchOverlay({
   const [total] = useState(() => Math.max(1, Math.ceil((target - (Date.now() + skewMs)) / 1000)));
   const live = left <= 0;
   const fired = useRef(false);
+  // Latest callbacks in a ref: parents pass inline arrows, and re-creating them on every parent
+  // render must not cancel the hold timer (that left the "live" screen stuck on team phones).
+  const cbs = useRef({ onDone, onZero });
+  useEffect(() => {
+    cbs.current = { onDone, onZero };
+  });
 
   useEffect(() => {
     if (!live || fired.current) return;
@@ -41,10 +51,14 @@ export function LaunchOverlay({
     } catch {
       /* ignore */
     }
-    onZero?.();
-    const id = setTimeout(onDone, holdMs);
+    cbs.current.onZero?.();
+  }, [live]);
+
+  useEffect(() => {
+    if (!live) return;
+    const id = setTimeout(() => cbs.current.onDone(), holdMs);
     return () => clearTimeout(id);
-  }, [live, onDone, onZero, holdMs]);
+  }, [live, holdMs]);
 
   useEffect(() => {
     if (live || secs > 3) return;
@@ -86,6 +100,11 @@ export function LaunchOverlay({
               is live
             </span>
             <p style={{ margin: "26px 0 0", fontSize: big ? 30 : 18, fontWeight: 600 }}>{note}</p>
+            {action && (
+              <button type="button" className="btn btn-paper launch-cta" onClick={action.onClick}>
+                {action.label} <IconCamera />
+              </button>
+            )}
           </>
         ) : (
           <>

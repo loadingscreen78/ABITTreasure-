@@ -26,6 +26,8 @@ test("full T00 run CP-01 → CP-08: every reveal is the exact Section 3 riddle",
   await expect(page.getByText(/Checkpoint detected · CP—01/i)).toBeVisible();
   await shot(page, "01-login", info.project.name);
   await login(page);
+  // students always see their score next to the hint wallet
+  await expect(page.getByLabel(/^Score \d+(\.\d+)? points$/)).toBeVisible();
 
   for (const cp of H.checkpoints) {
     if (cp.order > 1) await page.goto(`/s/${tok[cp.code]}`);
@@ -82,6 +84,8 @@ test("full T00 run CP-01 → CP-08: every reveal is the exact Section 3 riddle",
       if (q.clue === 15) {
         await expect(page.getByText("Claimed")).toBeVisible();
         await expect(page.getByLabel(/Judge code \d{4}/)).toBeVisible();
+        await expect(page.getByText("Score so far")).toBeVisible();
+        await expect(page.getByLabel(/^Score \d+(\.\d+)? points$/)).toBeVisible();
         await shot(page, "09-finish", info.project.name);
       } else if (qi < cp.questions.length - 1) {
         await expect(page.getByText(cp.questions[qi + 1]!.prompt)).toBeVisible();

@@ -6,7 +6,20 @@ import { Timer } from "@/components/ui/live";
 import type { TeamHeader } from "@/lib/types";
 
 /** Mobile sheet with the meta bar, team line and punch-card progress. */
-export function TeamShell({ header, skewMs, children, punching }: { header?: TeamHeader | null; skewMs: number; children: ReactNode; punching?: number | null }) {
+export function TeamShell({
+  header,
+  skewMs,
+  children,
+  punching,
+  gained,
+}: {
+  header?: TeamHeader | null;
+  skewMs: number;
+  children: ReactNode;
+  punching?: number | null;
+  /** Marks just earned — shown as a "+5" pop next to the score. */
+  gained?: { n: number; at: number } | null;
+}) {
   return (
     <main className="sheet anim-rise">
       <RoughFilter />
@@ -32,8 +45,26 @@ export function TeamShell({ header, skewMs, children, punching }: { header?: Tea
               CP {String(header.current).padStart(2, "0")}/{String(header.total).padStart(2, "0")}
             </span>
           </div>
-          <div className="t-meta tabular" style={{ marginTop: 8, color: "var(--color-graphite)" }}>
-            Hint wallet · {header.wallet} pts
+          <div className="score-row">
+            <div className="score-box" aria-label={`Score ${header.score} points`}>
+              <span className="t-meta">Score</span>
+              <span className="score-num tabular" key={gained?.at ?? "s"}>
+                {header.score}
+                <small> pts</small>
+              </span>
+              {gained && gained.n > 0 && (
+                <span className="score-gain t-mono" key={`g-${gained.at}`} aria-hidden>
+                  +{gained.n}
+                </span>
+              )}
+            </div>
+            <div className="score-box is-wallet">
+              <span className="t-meta">Hint wallet</span>
+              <span className="score-num tabular">
+                {header.wallet}
+                <small> pts</small>
+              </span>
+            </div>
           </div>
         </div>
       )}

@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Strip } from "@/components/ui/kit";
-import { useNow } from "@/components/ui/live";
-import { LaunchOverlay } from "@/components/ui/Launch";
+import { useNow, Countdown } from "@/components/ui/live";
 import { ago, clockTime, mmss } from "@/lib/game/format";
 import { OrgHeader, OrganiserGate } from "./OrganiserGate";
 import { act, usePoll } from "./useOrgData";
@@ -82,7 +81,6 @@ export default function AdminDashboard() {
 function Dashboard() {
   const { data, error, mutate } = usePoll<Snap>("/api/admin/snapshot");
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const [countdown, setCountdown] = useState<string | null>(null);
   const [startDelay, setStartDelay] = useState(10);
   const now = useNow(1000);
 
@@ -101,19 +99,19 @@ function Dashboard() {
 
   const start = async () => {
     if (!confirm(`Start the hunt? Every phone and the board will count down ${startDelay} s, then it goes live.`)) return;
-    const r = await run({ type: "event", action: "START", delaySeconds: startDelay }, "Hunt started.");
-    if (r.ok) setCountdown(new Date(Date.now() + startDelay * 1000).toISOString());
+    await run({ type: "event", action: "START", delaySeconds: startDelay }, `Hunt started — every logged-in team phone is counting down ${startDelay} s, then tells them to scan the first QR.`);
   };
 
   return (
     <div className="sheet-wide" style={{ paddingTop: 18, display: "grid", gap: 20 }}>
-      {countdown && <LaunchOverlay startsAt={countdown} skewMs={0} big holdMs={3000} note="Teams can scan the CP—01 QR now" onDone={() => setCountdown(null)} />}
       {error && <Strip tone="error">Connection problem — showing last data. {String(error.message)}</Strip>}
       {msg && <Strip tone={msg.tone === "ok" ? "ok" : "error"} live>{msg.text}</Strip>}
 
       <section className="panel">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 18 }}>
-          <h2 className="t-display-sm">Status: {startsIn ? "Starting" : ev.status}</h2>
+          <h2 className="t-display-sm">
+            Status: {startsIn ? <>Starting in <Countdown until={ev.started_at!} skewMs={skew} /></> : ev.status}
+          </h2>
           <span className="t-meta">
             Started {clockTime(ev.started_at)} · {ev.started_at && !startsIn ? `elapsed ${mmss(now + skew - new Date(ev.started_at).getTime())}` : "—"}
             {ev.ends_at ? ` · ends ${clockTime(ev.ends_at)}` : ""}

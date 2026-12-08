@@ -67,7 +67,7 @@ test("admin adds a team with a typed ID + password (letter O tolerated) and it c
   await page.getByLabel("Team ID (optional)").fill("TO98");
   await page.getByLabel("Password (optional)").fill("RYAN@1908");
   await page.getByLabel("Member 1").first().fill("Tester");
-  await page.getByRole("button", { name: "Create team" }).click();
+  await page.locator("section.panel", { has: page.getByLabel("Team ID (optional)") }).getByRole("button", { name: "Create team", exact: true }).click();
   await expect(page.getByText("New credentials — shown once")).toBeVisible();
   await expect(page.getByRole("cell", { name: "T98", exact: true }).first()).toBeVisible();
   for (const pw of ["RYAN@1908", "ryan1908"]) {
@@ -76,7 +76,7 @@ test("admin adds a team with a typed ID + password (letter O tolerated) and it c
   }
   await page.getByLabel("Team ID (optional)").fill("T98");
   await page.getByLabel("Team name").first().fill("Dup");
-  await page.getByRole("button", { name: "Create team" }).click();
+  await page.locator("section.panel", { has: page.getByLabel("Team ID (optional)") }).getByRole("button", { name: "Create team", exact: true }).click();
   await expect(page.getByText(/already exists/)).toBeVisible();
   await db().from("teams").delete().eq("id", "T98");
 });

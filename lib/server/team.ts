@@ -88,6 +88,15 @@ export function gateFor(ctx: TeamCtx, nowMs = Date.now()): { gate: Gate | null; 
 
 const startOf = (ctx: TeamCtx) => (ctx.team.is_rehearsal ? ctx.team.started_at : ctx.event.startedAt);
 
+/** The team's running score: clue marks + final stage + organiser adjustments (never below 0, never above 100). */
+export function runningScore(scores: Record<string, number>): number {
+  let n = 0;
+  for (const [ref, marks] of Object.entries(scores ?? {})) {
+    if (ref.startsWith("clue:") || ref === "final" || ref.startsWith("adj:") || ref.startsWith("hint:")) n += Number(marks) || 0;
+  }
+  return Math.max(0, Math.min(100, Math.round(n * 100) / 100));
+}
+
 function header(ctx: TeamCtx): TeamHeader {
   const t = ctx.team;
   return {
@@ -100,6 +109,7 @@ function header(ctx: TeamCtx): TeamHeader {
     serverNow: new Date().toISOString(),
     rehearsal: t.is_rehearsal,
     wallet: Number(ctx.wallet ?? 0),
+    score: runningScore(ctx.scores),
   };
 }
 

@@ -49,6 +49,11 @@ export default function TeamApp({ mode }: { mode: "scan" | "play" | "finish" }) 
   const lastCleared = useRef<number | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [launch, setLaunch] = useState<string | null>(null);
+  const waiting = useRef(false);
+  const lastScore = useRef<number | null>(null);
+  const [gained, setGained] = useState<{ n: number; at: number } | null>(null);
+  // bumps when "Scan the first QR" is tapped: the start screen remounts with its scanner open
+  const [scanReq, setScanReq] = useState(0);
 
   const accept = useCallback((v: TeamView) => {
     // START pressed: the server sends a future start time → play the launch countdown.
@@ -56,6 +61,12 @@ export default function TeamApp({ mode }: { mode: "scan" | "play" | "finish" }) 
       const until = new Date(v.startsAt).getTime() - (new Date(v.header.serverNow).getTime());
       if (until > 0 && until < 5 * 60_000) setLaunch(v.startsAt);
     }
+    // The phone was waiting but missed the countdown (short countdown, phone asleep): still show "the hunt is live".
+    if (waiting.current && v.kind === "start" && v.header.startedAt) {
+      const since = new Date(v.header.serverNow).getTime() - new Date(v.header.startedAt).getTime();
+      if (since >= 0 && since < 20_000) setLaunch((cur) => cur ?? v.header.startedAt);
+    }
+    waiting.current = v.kind === "gate" && v.gate === "NOT_STARTED";
     if ("header" in v && v.header) {
       setSkew(new Date(v.header.serverNow).getTime() - Date.now());
       const prev = lastCleared.current;
@@ -64,6 +75,9 @@ export default function TeamApp({ mode }: { mode: "scan" | "play" | "finish" }) 
         setTimeout(() => setPunching(null), 320);
       }
       lastCleared.current = v.header.cleared;
+      const prevScore = lastScore.current;
+      if (prevScore !== null && v.header.score > prevScore) setGained({ n: Math.round((v.header.score - prevScore) * 100) / 100, at: Date.now() });
+      lastScore.current = v.header.score;
     }
     setView(v);
   }, []);
@@ -148,7 +162,7 @@ export default function TeamApp({ mode }: { mode: "scan" | "play" | "finish" }) 
         body = <CluePanel view={view} flash={flash} />;
         break;
       case "start":
-        body = <StartPanel banner={view.banner} />;
+        body = <StartPanel key={`start-${scanReq}`} banner={view.banner} autoScan={scanReq > 0} />;
         break;
       case "finished":
         return <FinishPanel view={view} />;
@@ -168,8 +182,24 @@ export default function TeamApp({ mode }: { mode: "scan" | "play" | "finish" }) 
   }
 
   return (
-    <TeamShell header={header} skewMs={skew} punching={punching}>
-      {launch && <LaunchOverlay startsAt={launch} skewMs={skew} onZero={() => void load()} onDone={() => setLaunch(null)} />}
+    <TeamShell header={header} skewMs={skew} punching={punching} gained={gained}>
+      {launch && (
+        <LaunchOverlay
+          startsAt={launch}
+          skewMs={skew}
+          holdMs={45_000}
+          note="Go! Scan the first QR — CP—01 at the registration desk."
+          action={{
+            label: "Scan the first QR",
+            onClick: () => {
+              setLaunch(null);
+              setScanReq((n) => n + 1);
+            },
+          }}
+          onZero={() => void load()}
+          onDone={() => setLaunch(null)}
+        />
+      )}
       {net !== "ok" && view && (
         <div style={{ marginTop: 12 }}>
           <Strip tone={net === "offline" ? "error" : "note"} live>

@@ -121,8 +121,8 @@ export function CluePanel({ view, flash }: { view: CView; flash: Flash | null })
   );
 }
 
-export function StartPanel({ banner }: { banner: Banner }) {
-  const [scanning, setScanning] = useState(false);
+export function StartPanel({ banner, autoScan = false }: { banner: Banner; autoScan?: boolean }) {
+  const [scanning, setScanning] = useState(autoScan);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   return (
     <div>

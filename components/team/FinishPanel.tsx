@@ -36,6 +36,13 @@ export function FinishPanel({ view }: { view: FView }) {
             </dd>
           </div>
         </dl>
+        <div style={{ borderTop: "1.5px solid var(--color-paper)", paddingTop: 8, marginTop: 14 }}>
+          <div className="t-meta">Score so far</div>
+          <div className="t-mono tabular" style={{ margin: "4px 0 0", fontSize: 22 }} aria-label={`Score ${view.header.score} points`}>
+            {view.header.score} pts
+          </div>
+          <div className="t-meta" style={{ marginTop: 4, opacity: 0.75 }}>Final stage, teamwork and time bonus are added by the judges.</div>
+        </div>
         <div style={{ marginTop: 26, border: "1.5px solid var(--color-paper)", padding: "14px 16px", boxShadow: "4px 4px 0 0 var(--color-signal)" }}>
           <div className="t-meta">Judge verify code</div>
           <div className="t-mono tabular" style={{ fontSize: 56, fontWeight: 600, letterSpacing: "0.12em", lineHeight: 1.1 }} aria-label={`Judge code ${view.judgeCode ?? ""}`}>
